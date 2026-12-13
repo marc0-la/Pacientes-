@@ -1,0 +1,1074 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>PCID 13/12 – Controle de Pacientes ao Vivo</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #64748b;
+
+      --red: #dc2626;
+      --red-bg: #fef2f2;
+      --red-border: #ef4444;
+
+      --green: #16a34a;
+      --green-bg: #f0fdf4;
+      --green-border: #22c55e;
+
+      --orange: #ea580c;
+      --orange-bg: #fff7ed;
+      --orange-border: #f97316;
+
+      --purple: #9333ea;
+      --purple-bg: #faf5ff;
+      --purple-border: #a855f7;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.35;
+      min-height: 100vh;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: #0f172a;
+      color: #fff;
+      padding: 12px 16px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.18);
+    }
+
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .title-group h1 {
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .title-group p {
+      font-size: 0.78rem;
+      color: #94a3b8;
+    }
+
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: #fff;
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.15);
+      cursor: pointer;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #94a3b8;
+      flex-shrink: 0;
+    }
+
+    .live-pill.online .dot {
+      background: #22c55e;
+      box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7);
+      animation: pulse 1.8s infinite;
+    }
+
+    .live-pill.syncing .dot { background: #f59e0b; }
+    .live-pill.error .dot { background: #ef4444; }
+
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7); }
+      70% { box-shadow: 0 0 0 7px rgba(34, 197, 94, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
+    }
+
+    .stats-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .stat-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 8px;
+      border: 1.5px solid transparent;
+      background: rgba(255,255,255,0.1);
+      color: #e2e8f0;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.1s, background 0.15s;
+    }
+
+    .stat-btn:active { transform: scale(0.97); }
+    .stat-btn.active { border-color: #fff; background: rgba(255,255,255,0.22); color: #fff; }
+
+    .swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .stat-count {
+      background: rgba(0,0,0,0.3);
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .controls input, .controls select {
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #fff;
+      font-size: 0.82rem;
+      outline: none;
+    }
+
+    .controls input::placeholder { color: #94a3b8; }
+    .controls input:focus, .controls select:focus { border-color: #38bdf8; }
+
+    #searchInput { flex: 1 1 180px; min-width: 150px; }
+    #roomFilter { flex: 0 0 auto; }
+    #operatorInput { width: 135px; }
+
+    .action-btn {
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #e2e8f0;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .action-btn:hover { background: #334155; }
+    .action-btn.danger { border-color: #7f1d1d; color: #fca5a5; }
+    .action-btn.danger:hover { background: #7f1d1d; color: #fff; }
+
+    #errorBanner {
+      display: none;
+      background: #fee2e2;
+      color: #991b1b;
+      border-bottom: 1px solid #fca5a5;
+      padding: 8px 16px;
+      font-size: 0.82rem;
+    }
+
+    .grid-wrapper {
+      width: 100%;
+      overflow-x: auto;
+      padding: 12px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    table.schedule-grid {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 6px;
+      min-width: 1280px;
+      table-layout: fixed;
+    }
+
+    table.schedule-grid.single-room {
+      min-width: 100%;
+      max-width: 540px;
+      margin: 0 auto;
+    }
+
+    table.schedule-grid thead th {
+      position: sticky;
+      top: 0;
+      background: #1e293b;
+      color: #fff;
+      padding: 8px 6px;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      text-align: center;
+      z-index: 10;
+    }
+
+    table.schedule-grid th.time-col,
+    table.schedule-grid td.time-cell {
+      width: 68px;
+      min-width: 68px;
+      position: sticky;
+      left: 0;
+      z-index: 15;
+    }
+
+    table.schedule-grid td.time-cell {
+      background: #0f172a;
+      color: #fff;
+      font-weight: 700;
+      font-size: 0.85rem;
+      text-align: center;
+      border-radius: 8px;
+      vertical-align: middle;
+    }
+
+    table.schedule-grid td.slot-cell {
+      vertical-align: top;
+      padding: 0;
+    }
+
+    .empty-slot {
+      height: 100%;
+      min-height: 92px;
+      border: 1px dashed #cbd5e1;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #94a3b8;
+      font-size: 0.74rem;
+      background: rgba(255,255,255,0.45);
+    }
+
+    .patient-card {
+      background: var(--surface);
+      border: 2px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 8px;
+      min-height: 108px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+      transition: background 0.15s, border-color 0.15s, opacity 0.15s;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+    }
+
+    .patient-card.dimmed {
+      opacity: 0.22;
+      filter: grayscale(0.4);
+    }
+
+    .patient-card.status-nao_compareceu {
+      background: var(--red-bg);
+      border-color: var(--red-border);
+    }
+    .patient-card.status-compareceu {
+      background: var(--green-bg);
+      border-color: var(--green-border);
+    }
+    .patient-card.status-triagem {
+      background: var(--orange-bg);
+      border-color: var(--orange-border);
+    }
+    .patient-card.status-atendimento {
+      background: var(--purple-bg);
+      border-color: var(--purple-border);
+    }
+
+    .card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+    }
+
+    .pront-badge {
+      font-size: 0.7rem;
+      font-weight: 700;
+      background: #e2e8f0;
+      color: #334155;
+      padding: 2px 6px;
+      border-radius: 6px;
+    }
+
+    .status-tag {
+      font-size: 0.66rem;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+    }
+
+    .status-tag.aguardando { background: #f1f5f9; color: #64748b; }
+    .status-tag.nao_compareceu { background: var(--red); color: #fff; }
+    .status-tag.compareceu { background: var(--green); color: #fff; }
+    .status-tag.triagem { background: var(--orange); color: #fff; }
+    .status-tag.atendimento { background: var(--purple); color: #fff; }
+
+    .patient-name {
+      font-size: 0.81rem;
+      font-weight: 700;
+      color: #0f172a;
+      word-break: break-word;
+    }
+
+    .meta-info {
+      font-size: 0.67rem;
+      color: var(--muted);
+      min-height: 12px;
+    }
+
+    .color-actions {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      margin-top: 2px;
+    }
+
+    .c-btn {
+      height: 28px;
+      border-radius: 6px;
+      border: 2px solid transparent;
+      cursor: pointer;
+      font-size: 0.7rem;
+      font-weight: 800;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0.42;
+      transition: opacity 0.12s, transform 0.1s, box-shadow 0.12s;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .c-btn:hover { opacity: 0.88; }
+    .c-btn:active { transform: scale(0.93); }
+
+    .c-btn.active {
+      opacity: 1;
+      border-color: #0f172a;
+      box-shadow: 0 0 0 1px #fff inset;
+    }
+
+    .c-btn.green { background: var(--green); }
+    .c-btn.orange { background: var(--orange); }
+    .c-btn.purple { background: var(--purple); }
+    .c-btn.red { background: var(--red); }
+
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.65);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      background: #fff;
+      border-radius: 14px;
+      max-width: 440px;
+      width: 100%;
+      padding: 18px;
+      box-shadow: 0 16px 40px rgba(0,0,0,0.28);
+    }
+
+    .modal h2 { font-size: 1rem; margin-bottom: 8px; }
+    .modal p { font-size: 0.82rem; color: #475569; margin-bottom: 12px; }
+    .modal label { display: block; font-size: 0.78rem; font-weight: 700; margin-bottom: 4px; margin-top: 10px; }
+    .modal input {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 0.84rem;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 16px;
+    }
+
+    .btn-primary {
+      background: #0f172a;
+      color: #fff;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-secondary {
+      background: #e2e8f0;
+      color: #0f172a;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .legend-hint {
+      text-align: center;
+      font-size: 0.76rem;
+      color: #475569;
+      padding: 4px 12px 18px;
+    }
+
+    @media (max-width: 768px) {
+      header { padding: 10px 12px; }
+      .title-group h1 { font-size: 0.95rem; }
+      #operatorInput { flex: 1 1 120px; }
+      .grid-wrapper { padding: 8px; }
+      .c-btn { height: 32px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="top-bar">
+    <div class="title-group">
+      <h1>Prática PCID – Ombro e Tórax (13/12/2026)</h1>
+      <p>Grade sincronizada em tempo real • 67 pacientes • Salas 1 a 9</p>
+    </div>
+    <button id="liveStatus" class="live-pill syncing" type="button" title="Configurar banco de dados">
+      <span class="dot"></span>
+      <span id="liveText">Conectando...</span>
+    </button>
+  </div>
+
+  <div class="stats-bar" id="statsBar">
+    <button class="stat-btn active" data-filter="all">
+      Todos <span class="stat-count" id="cnt-all">67</span>
+    </button>
+    <button class="stat-btn" data-filter="aguardando">
+      <span class="swatch" style="background:#94a3b8"></span>
+      Aguardando <span class="stat-count" id="cnt-aguardando">67</span>
+    </button>
+    <button class="stat-btn" data-filter="compareceu">
+      <span class="swatch" style="background:#22c55e"></span>
+      Compareceu <span class="stat-count" id="cnt-compareceu">0</span>
+    </button>
+    <button class="stat-btn" data-filter="triagem">
+      <span class="swatch" style="background:#f97316"></span>
+      Na triagem <span class="stat-count" id="cnt-triagem">0</span>
+    </button>
+    <button class="stat-btn" data-filter="atendimento">
+      <span class="swatch" style="background:#a855f7"></span>
+      Em atendimento <span class="stat-count" id="cnt-atendimento">0</span>
+    </button>
+    <button class="stat-btn" data-filter="nao_compareceu">
+      <span class="swatch" style="background:#ef4444"></span>
+      Não compareceu <span class="stat-count" id="cnt-nao_compareceu">0</span>
+    </button>
+  </div>
+
+  <div class="controls">
+    <input type="search" id="searchInput" placeholder="Buscar nome ou prontuário..." />
+    <select id="roomFilter" aria-label="Filtrar sala">
+      <option value="all">Todas as Salas (Grade)</option>
+      <option value="1">Somente Sala 1</option>
+      <option value="2">Somente Sala 2</option>
+      <option value="3">Somente Sala 3</option>
+      <option value="4">Somente Sala 4</option>
+      <option value="5">Somente Sala 5</option>
+      <option value="6">Somente Sala 6</option>
+      <option value="7">Somente Sala 7</option>
+      <option value="8">Somente Sala 8</option>
+      <option value="9">Somente Sala 9</option>
+    </select>
+    <input type="text" id="operatorInput" placeholder="Seu nome (opcional)" maxlength="18" />
+    <button class="action-btn" id="syncNowBtn" type="button">Atualizar</button>
+    <button class="action-btn" id="exportCsvBtn" type="button">CSV</button>
+    <button class="action-btn danger" id="clearAllBtn" type="button">Zerar</button>
+  </div>
+</header>
+
+<div id="errorBanner"></div>
+
+<main class="grid-wrapper">
+  <table class="schedule-grid" id="scheduleTable">
+    <thead id="gridHead"></thead>
+    <tbody id="gridBody"></tbody>
+  </table>
+</main>
+
+<div class="legend-hint">
+  Legenda dos botões: <b>C</b> = Compareceu (Verde) • <b>T</b> = Na triagem (Laranja) • <b>A</b> = Em atendimento (Roxo) • <b>F</b> = Não compareceu (Vermelho). Toque novamente na cor ativa para voltar a <i>Aguardando</i>.
+</div>
+
+<div class="modal-backdrop" id="configModal">
+  <div class="modal">
+    <h2>Sincronização Online (Firebase RTDB)</h2>
+    <p>Todos que abrirem esta página usando a mesma URL e o mesmo nome de nó verão as marcações instantaneamente.</p>
+    <label for="cfgUrl">URL do Firebase Realtime Database</label>
+    <input id="cfgUrl" type="url" placeholder="https://pacientes-e54c6-default-rtdb.firebaseio.com" />
+    <label for="cfgNode">Nó / Sala de sincronização</label>
+    <input id="cfgNode" type="text" placeholder="pcid-pacientes-13-12" />
+    <div class="modal-actions">
+      <button class="btn-secondary" id="closeModalBtn" type="button">Cancelar</button>
+      <button class="btn-primary" id="saveModalBtn" type="button">Salvar e Reconectar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const TIMES = ["08:30", "10:00", "11:00", "12:00", "14:00", "15:30", "17:00", "18:00"];
+  const ROOMS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+
+  const PATIENTS = [
+    { id: 63, room: 1, time: "08:30", name: "Ana Paula Castro de Barros Passos" },
+    { id: 64, room: 1, time: "10:00", name: "Silvana De Fatima Fazani Rosin" },
+    { id: 65, room: 1, time: "11:00", name: "Felipe Alves da Silva" },
+    { id: 66, room: 1, time: "12:00", name: "Luis Carlos dos Santos" },
+    { id: 67, room: 1, time: "14:00", name: "Adriana Garbin" },
+    { id: 68, room: 1, time: "15:30", name: "Paula Fonseca de Sá" },
+    { id: 69, room: 1, time: "17:00", name: "Miriam Márcia de Oliveira" },
+    { id: 70, room: 1, time: "18:00", name: "Afrodite Mariz de Melo" },
+
+    { id: 71, room: 2, time: "08:30", name: "Nestor fernandes dos Santos da Conceição" },
+    { id: 72, room: 2, time: "10:00", name: "Ana Cristina Kodama Poiatto Garcia" },
+    { id: 73, room: 2, time: "11:00", name: "Maria dalva fidencio da silva" },
+    { id: 74, room: 2, time: "12:00", name: "Vânia Mara Lessa" },
+    { id: 75, room: 2, time: "14:00", name: "Geciely Sorata da Costa" },
+    { id: 76, room: 2, time: "15:30", name: "Juliana Lemos Albero" },
+    { id: 77, room: 2, time: "17:00", name: "Carolina Aparecida Marques Rezende" },
+    { id: 78, room: 2, time: "18:00", name: "Elaine Garcia de Carvalho" },
+
+    { id: 79, room: 3, time: "08:30", name: "Mauro Cesar Simoni" },
+    { id: 80, room: 3, time: "10:00", name: "Ilza Pereira Bispo de Miranda" },
+    { id: 81, room: 3, time: "12:00", name: "Sidnei de Jesus Teodoro" },
+    { id: 82, room: 3, time: "14:00", name: "Maria Jussara Machado Rodrigues" },
+    { id: 83, room: 3, time: "15:30", name: "Vitor de Jesus Nazar Tofaneli" },
+    { id: 84, room: 3, time: "17:00", name: "Alberto Sérgio Marcelo Rodolfo Cittadini" },
+    { id: 85, room: 3, time: "18:00", name: "Luiz Aloi Neto" },
+
+    { id: 86, room: 4, time: "08:30", name: "Fabiana Martins Teixeira" },
+    { id: 87, room: 4, time: "10:00", name: "Carlos Alberto Vaz" },
+    { id: 88, room: 4, time: "11:00", name: "Aparecida Pires de Moraes" },
+    { id: 89, room: 4, time: "12:00", name: "Maildes santos Bonfim Machado" },
+    { id: 90, room: 4, time: "15:30", name: "Eliana Alves" },
+    { id: 91, room: 4, time: "17:00", name: "Alexsandra Morais Rodrigues" },
+    { id: 92, room: 4, time: "18:00", name: "Mônica Silva Menezes" },
+
+    { id: 93, room: 5, time: "08:30", name: "Gisele Borges Pinto" },
+    { id: 94, room: 5, time: "11:00", name: "Maria Célia Nascimento" },
+    { id: 95, room: 5, time: "12:00", name: "Francisca Conceição Inácio Fernandes" },
+    { id: 96, room: 5, time: "14:00", name: "Alessandra dos Santos Pinheiro" },
+    { id: 97, room: 5, time: "15:30", name: "Christian Bennecke" },
+    { id: 98, room: 5, time: "17:00", name: "Marcos José Ferreira Júnior" },
+    { id: 99, room: 5, time: "18:00", name: "Sérgio Ferreira" },
+
+    { id: 100, room: 6, time: "08:30", name: "Andréa Garcia Rodrigues" },
+    { id: 101, room: 6, time: "10:00", name: "Maria José de Souza Silva" },
+    { id: 102, room: 6, time: "11:00", name: "Maria Aparecida de Lima" },
+    { id: 103, room: 6, time: "12:00", name: "Roseli Belardo de Campos" },
+    { id: 104, room: 6, time: "14:00", name: "Cristina Fernandes Faloppa de Castro Neves" },
+    { id: 105, room: 6, time: "15:30", name: "Marcelo Castro Belmiro" },
+    { id: 106, room: 6, time: "17:00", name: "Vera Lúcia Barbosa" },
+    { id: 107, room: 6, time: "18:00", name: "Elaine Aparecida Dellaqua Sandrini" },
+
+    { id: 108, room: 7, time: "08:30", name: "Valter Teixeira Guimarães" },
+    { id: 109, room: 7, time: "10:00", name: "Ana Luisa Souza Zanovelli" },
+    { id: 110, room: 7, time: "11:00", name: "Cleomar Viel" },
+    { id: 111, room: 7, time: "12:00", name: "Alice Santos Mendonca" },
+    { id: 112, room: 7, time: "14:00", name: "Vilma Santos Silva" },
+    { id: 113, room: 7, time: "15:30", name: "Graziella Pereira Morais" },
+    { id: 114, room: 7, time: "17:00", name: "Ângela dos Santos" },
+    { id: 115, room: 7, time: "18:00", name: "Maria do Carmo Vaz da Silva" },
+
+    { id: 116, room: 8, time: "08:30", name: "Marta Ribeiro Juvito" },
+    { id: 117, room: 8, time: "10:00", name: "Eliza Mara Portugal" },
+    { id: 118, room: 8, time: "12:00", name: "Jeuzelice Oliveira Santos" },
+    { id: 119, room: 8, time: "14:00", name: "Luana Costa Campos" },
+    { id: 120, room: 8, time: "15:30", name: "Marina Francisco Golin Castro" },
+    { id: 121, room: 8, time: "17:00", name: "Diana Thaise Pacheco de Lima" },
+    { id: 122, room: 8, time: "18:00", name: "Fabiana dos Santos Faustino" },
+
+    { id: 123, room: 9, time: "08:30", name: "Luciana Alves Rocha Valdez" },
+    { id: 124, room: 9, time: "10:00", name: "Pedro Taishi Yamashiro" },
+    { id: 125, room: 9, time: "11:00", name: "Maria de Fátima Melo" },
+    { id: 126, room: 9, time: "12:00", name: "Laerte Manoel Pereira Silva" },
+    { id: 127, room: 9, time: "14:00", name: "Joice Vieira Camargo" },
+    { id: 128, room: 9, time: "15:30", name: "José Ribamar Silva Filho" },
+    { id: 129, room: 9, time: "17:00", name: "Tancilia Gomes de Azevedo" }
+  ];
+
+  const STATUS_META = {
+    aguardando: { label: "Aguardando" },
+    compareceu: { label: "Compareceu" },
+    triagem: { label: "Na triagem" },
+    atendimento: { label: "Em atendimento" },
+    nao_compareceu: { label: "Não compareceu" }
+  };
+
+  const DEFAULT_DB_URL = "https://pacientes-e54c6-default-rtdb.firebaseio.com";
+  const DEFAULT_NODE = "pcid-pacientes-13-12";
+  const CACHE_KEY = "pcid_13_12_statuses_cache_v2";
+  const CFG_KEY = "pcid_13_12_firebase_cfg_v2";
+  const OPERATOR_KEY = "pcid_13_12_operator_v1";
+
+  let dbConfig = loadConfig();
+  let statuses = loadCache();
+  let activeFilter = "all";
+  let searchQuery = "";
+  let selectedRoom = "all";
+  let eventSource = null;
+  let pollTimer = null;
+  let reconnectTimer = null;
+  let pendingWrites = 0;
+
+  const patientMap = new Map();
+  PATIENTS.forEach(p => patientMap.set(`${p.room}-${p.time}`, p));
+
+  function loadConfig() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(CFG_KEY) || "null");
+      if (saved && saved.url && saved.node) return saved;
+    } catch {}
+    return { url: DEFAULT_DB_URL, node: DEFAULT_NODE };
+  }
+
+  function loadCache() {
+    try {
+      return JSON.parse(localStorage.getItem(CACHE_KEY) || "{}") || {};
+    } catch { return {}; }
+  }
+
+  function saveCache() {
+    try { localStorage.setItem(CACHE_KEY, JSON.stringify(statuses)); } catch {}
+  }
+
+  function getBasePath() {
+    const cleanUrl = dbConfig.url.replace(/\/+$/, "");
+    const cleanNode = dbConfig.node.replace(/^\/+|\/+$/g, "");
+    return `${cleanUrl}/${cleanNode}/status`;
+  }
+
+  function setLiveBadge(state, text) {
+    const pill = document.getElementById("liveStatus");
+    const label = document.getElementById("liveText");
+    pill.className = `live-pill ${state}`;
+    label.textContent = text;
+  }
+
+  function showError(msg) {
+    const el = document.getElementById("errorBanner");
+    if (!msg) {
+      el.style.display = "none";
+      el.textContent = "";
+    } else {
+      el.style.display = "block";
+      el.textContent = msg;
+    }
+  }
+
+  function formatTime(ts) {
+    if (!ts) return "";
+    const d = new Date(ts);
+    return d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  }
+
+  function getEntry(id) {
+    const raw = statuses[String(id)];
+    if (!raw) return { status: "aguardando", updatedAt: null, by: "" };
+    if (typeof raw === "string") return { status: raw, updatedAt: null, by: "" };
+    return {
+      status: raw.status || "aguardando",
+      updatedAt: raw.updatedAt || null,
+      by: raw.by || ""
+    };
+  }
+
+  function renderGrid() {
+    const table = document.getElementById("scheduleTable");
+    const thead = document.getElementById("gridHead");
+    const tbody = document.getElementById("gridBody");
+
+    const visibleRooms = selectedRoom === "all" ? ROOMS : [Number(selectedRoom)];
+    table.classList.toggle("single-room", visibleRooms.length === 1);
+
+    thead.innerHTML = `
+      <tr>
+        <th class="time-col">Horário</th>
+        ${visibleRooms.map(r => `<th>Sala ${r}</th>`).join("")}
+      </tr>
+    `;
+
+    const q = searchQuery.trim().toLowerCase();
+    let html = "";
+
+    for (const time of TIMES) {
+      html += `<tr><td class="time-cell">${time}</td>`;
+      for (const room of visibleRooms) {
+        const p = patientMap.get(`${room}-${time}`);
+        if (!p) {
+          html += `<td class="slot-cell"><div class="empty-slot">—</div></td>`;
+          continue;
+        }
+
+        const entry = getEntry(p.id);
+        const st = entry.status;
+        const matchesFilter = activeFilter === "all" || st === activeFilter;
+        const matchesSearch = !q || p.name.toLowerCase().includes(q) || String(p.id).includes(q);
+        const dimmed = (!matchesFilter || !matchesSearch) ? "dimmed" : "";
+        const metaText = entry.updatedAt
+          ? `${formatTime(entry.updatedAt)}${entry.by ? " • " + escapeHtml(entry.by) : ""}`
+          : "";
+
+        html += `
+          <td class="slot-cell">
+            <div class="patient-card status-${st} ${dimmed}" data-id="${p.id}">
+              <div class="card-top">
+                <span class="pront-badge">#${p.id}</span>
+                <span class="status-tag ${st}">${STATUS_META[st]?.label || "Aguardando"}</span>
+              </div>
+              <div class="patient-name">${escapeHtml(p.name)}</div>
+              <div class="meta-info">${metaText}</div>
+              <div class="color-actions">
+                <button type="button" class="c-btn green ${st === "compareceu" ? "active" : ""}" data-id="${p.id}" data-status="compareceu" title="Compareceu">C</button>
+                <button type="button" class="c-btn orange ${st === "triagem" ? "active" : ""}" data-id="${p.id}" data-status="triagem" title="Na triagem">T</button>
+                <button type="button" class="c-btn purple ${st === "atendimento" ? "active" : ""}" data-id="${p.id}" data-status="atendimento" title="Em atendimento">A</button>
+                <button type="button" class="c-btn red ${st === "nao_compareceu" ? "active" : ""}" data-id="${p.id}" data-status="nao_compareceu" title="Não compareceu">F</button>
+              </div>
+            </div>
+          </td>
+        `;
+      }
+      html += `</tr>`;
+    }
+
+    tbody.innerHTML = html;
+    updateCounters();
+  }
+
+  function updateCounters() {
+    const counts = {
+      all: PATIENTS.length,
+      aguardando: 0,
+      compareceu: 0,
+      triagem: 0,
+      atendimento: 0,
+      nao_compareceu: 0
+    };
+
+    for (const p of PATIENTS) {
+      const st = getEntry(p.id).status;
+      if (counts[st] !== undefined) counts[st]++;
+      else counts.aguardando++;
+    }
+
+    for (const [k, v] of Object.entries(counts)) {
+      const el = document.getElementById(`cnt-${k}`);
+      if (el) el.textContent = v;
+    }
+  }
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  async function fetchFullState(silent = false) {
+    if (pendingWrites > 0) return true;
+    if (!silent) setLiveBadge("syncing", "Atualizando...");
+    try {
+      const res = await fetch(`${getBasePath()}.json`, { cache: "no-store" });
+      if (res.status === 401 || res.status === 403) {
+        setLiveBadge("error", "Sem permissão");
+        showError("O Firebase bloqueou a leitura/escrita (erro 401/403). No Console do Firebase > Realtime Database > Regras, libere leitura e escrita (.read: true e .write: true).");
+        return false;
+      }
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      if (pendingWrites === 0) {
+        statuses = (data && typeof data === "object") ? data : {};
+        saveCache();
+        renderGrid();
+      }
+      showError("");
+      setLiveBadge("online", "Ao vivo");
+      return true;
+    } catch (err) {
+      setLiveBadge("error", "Offline (cache)");
+      return false;
+    }
+  }
+
+  function startRealtimeStream() {
+    stopRealtimeStream();
+    const streamUrl = `${getBasePath()}.json`;
+
+    try {
+      eventSource = new EventSource(streamUrl);
+
+      eventSource.addEventListener("put", (e) => {
+        try {
+          const payload = JSON.parse(e.data);
+          applyStreamUpdate("put", payload.path, payload.data);
+          setLiveBadge("online", "Ao vivo");
+          showError("");
+        } catch {}
+      });
+
+      eventSource.addEventListener("patch", (e) => {
+        try {
+          const payload = JSON.parse(e.data);
+          applyStreamUpdate("patch", payload.path, payload.data);
+          setLiveBadge("online", "Ao vivo");
+          showError("");
+        } catch {}
+      });
+
+      eventSource.addEventListener("auth_revoked", () => {
+        setLiveBadge("error", "Sem permissão");
+        showError("Permissão revogada no Firebase Realtime Database.");
+      });
+
+      eventSource.onerror = () => {
+        if (eventSource) { eventSource.close(); eventSource = null; }
+        reconnectTimer = setTimeout(() => {
+          fetchFullState(true).then(ok => { if (ok) startRealtimeStream(); });
+        }, 5000);
+      };
+    } catch {
+      fetchFullState(true);
+    }
+
+    pollTimer = setInterval(() => {
+      if (document.visibilityState === "visible" && pendingWrites === 0) {
+        fetchFullState(true);
+      }
+    }, 8000);
+  }
+
+  function stopRealtimeStream() {
+    if (eventSource) { eventSource.close(); eventSource = null; }
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+    if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+  }
+
+  function applyStreamUpdate(type, path, data) {
+    if (path === "/") {
+      if (type === "put") {
+        statuses = (data && typeof data === "object") ? data : {};
+      } else if (type === "patch" && data && typeof data === "object") {
+        for (const [k, v] of Object.entries(data)) {
+          if (v === null) delete statuses[k];
+          else statuses[k] = v;
+        }
+      }
+    } else {
+      const parts = path.replace(/^\/+/, "").split("/");
+      const id = parts[0];
+      if (parts.length === 1) {
+        if (data === null) delete statuses[id];
+        else if (type === "patch" && typeof data === "object") {
+          statuses[id] = Object.assign({}, statuses[id] || {}, data);
+        } else {
+          statuses[id] = data;
+        }
+      } else if (parts.length >= 2) {
+        const prop = parts[1];
+        if (!statuses[id] || typeof statuses[id] !== "object") statuses[id] = {};
+        if (data === null) delete statuses[id][prop];
+        else statuses[id][prop] = data;
+      }
+    }
+    saveCache();
+    renderGrid();
+  }
+
+  async function togglePatientStatus(id, newStatus) {
+    const key = String(id);
+    const current = getEntry(id).status;
+    const isClearing = current === newStatus;
+    const operator = (document.getElementById("operatorInput").value || "").trim();
+
+    if (isClearing) {
+      delete statuses[key];
+    } else {
+      statuses[key] = {
+        status: newStatus,
+        updatedAt: Date.now(),
+        by: operator
+      };
+    }
+    saveCache();
+    renderGrid();
+
+    pendingWrites++;
+    try {
+      setLiveBadge("syncing", "Salvando...");
+      const url = `${getBasePath()}/${encodeURIComponent(key)}.json`;
+      const res = await fetch(url, {
+        method: isClearing ? "DELETE" : "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: isClearing ? undefined : JSON.stringify(statuses[key])
+      });
+
+      if (res.status === 401 || res.status === 403) {
+        setLiveBadge("error", "Sem permissão");
+        showError("Não foi possível salvar: verifique se as Regras do Firebase permitem escrita (.write: true).");
+        return;
+      }
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      setLiveBadge("online", "Ao vivo");
+      showError("");
+    } catch {
+      setLiveBadge("error", "Erro ao enviar");
+      showError("Sem conexão para sincronizar esta alteração. Tentando reconectar...");
+      setTimeout(() => fetchFullState(true), 2500);
+    } finally {
+      pendingWrites = Math.max(0, pendingWrites - 1);
+    }
+  }
+
+  async function clearAllStatuses() {
+    if (!confirm("Atenção: isso vai zerar as marcações de TODOS os 67 pacientes para TODAS as pessoas conectadas. Continuar?")) return;
+    if (!confirm("Confirme novamente: deseja realmente limpar todas as marcações online?")) return;
+
+    statuses = {};
+    saveCache();
+    renderGrid();
+
+    pendingWrites++;
+    try {
+      setLiveBadge("syncing", "Zerando...");
+      const res = await fetch(`${getBasePath()}.json`, { method: "DELETE" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      setLiveBadge("online", "Ao vivo");
+    } catch {
+      setLiveBadge("error", "Erro ao zerar");
+    } finally {
+      pendingWrites = Math.max(0, pendingWrites - 1);
+    }
+  }
+
+  function exportCsv() {
+    const header = ["Prontuario", "Sala", "Horario", "Nome", "Status", "AtualizadoEm", "Por"];
+    const rows = PATIENTS.map(p => {
+      const e = getEntry(p.id);
+      return [
+        p.id,
+        `Sala ${p.room}`,
+        p.time,
+        `"${p.name.replace(/"/g, '""')}"`,
+        STATUS_META[e.status]?.label || "Aguardando",
+        e.updatedAt ? new Date(e.updatedAt).toLocaleString("pt-BR") : "",
+        `"${(e.by || "").replace(/"/g, '""')}"`
+      ].join(";");
+    });
+    const csv = "\uFEFF" + [header.join(";"), ...rows].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "PCID_13-12_Pacientes_Status.csv";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  document.getElementById("gridBody").addEventListener("click", (e) => {
+    const btn = e.target.closest(".c-btn");
+    if (!btn) return;
+    togglePatientStatus(btn.dataset.id, btn.dataset.status);
+  });
+
+  document.getElementById("statsBar").addEventListener("click", (e) => {
+    const btn = e.target.closest(".stat-btn");
+    if (!btn) return;
+    document.querySelectorAll(".stat-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    activeFilter = btn.dataset.filter;
+    renderGrid();
+  });
+
+  document.getElementById("searchInput").addEventListener("input", (e) => {
+    searchQuery = e.target.value;
+    renderGrid();
+  });
+
+  document.getElementById("roomFilter").addEventListener("change", (e) => {
+    selectedRoom = e.target.value;
+    renderGrid();
+  });
+
+  const opInput = document.getElementById("operatorInput");
+  opInput.value = localStorage.getItem(OPERATOR_KEY) || "";
+  opInput.addEventListener("input", () => {
+    localStorage.setItem(OPERATOR_KEY, opInput.value.trim());
+  });
+
+  document.getElementById("syncNowBtn").addEventListener("click", () => fetchFullState(false));
+  document.getElementById("exportCsvBtn").addEventListener("click", exportCsv);
+  document.getElementById("clearAllBtn").addEventListener("click", clearAllStatuses);
+
+  const modal = document.getElementById("configModal");
+  document.getElementById("liveStatus").addEventListener("click", () => {
+    document.getElementById("cfgUrl").value = dbConfig.url;
+    document.getElementById("cfgNode").value = dbConfig.node;
+    modal.classList.add("open");
+  });
+
+  document.getElementById("closeModalBtn").addEventListener("click", () => modal.classList.remove("open"));
+  document.getElementById("saveModalBtn").addEventListener("click", () => {
+    const url = document.getElementById("cfgUrl").value.trim().replace(/\/+$/, "");
+    const node = document.getElementById("cfgNode").value.trim().replace(/^\/+|\/+$/g, "");
+    if (!url || !node) return;
+    dbConfig = { url, node };
+    localStorage.setItem(CFG_KEY, JSON.stringify(dbConfig));
+    modal.classList.remove("open");
+    fetchFullState(false).then(ok => { if (ok) startRealtimeStream(); });
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") {
+      fetchFullState(true).then(ok => { if (ok && !eventSource) startRealtimeStream(); });
+    }
+  });
+  window.addEventListener("online", () => {
+    fetchFullState(true).then(ok => { if (ok) startRealtimeStream(); });
+  });
+
+  renderGrid();
+  fetchFullState(false).then(ok => { if (ok) startRealtimeStream(); });
+</script>
+</body>
+</html>
